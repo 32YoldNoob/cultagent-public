@@ -1,3 +1,9 @@
 <resources>
+
     <string name="app_name">CultAgent</string>
+
+    <string name="enable_agent">Enable Agent</string>
+
+    <string name="test_booking_execution">Test Booking Execution</string>
+
 </resources>
