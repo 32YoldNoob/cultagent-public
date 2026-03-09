@@ -1,6 +1,8 @@
 package com.soma.cultagent.execution
 
 import android.util.Log
+import com.soma.cultagent.model.BookingPlan
+import com.soma.cultagent.model.WorkoutType
 
 object BookingManager {
 
@@ -23,6 +25,7 @@ object BookingManager {
         SELECT_SLOT,
 
         CONFIRM_BOOKING,
+
         BOOKING_CONFIRMED,
 
         DONE,
@@ -36,16 +39,24 @@ object BookingManager {
     var automationActive: Boolean = false
         private set
 
+    // Resolved booking plan — set before automation starts
+    // Read by CultAccessibilityService during each step
+    var currentPlan: BookingPlan? = null
+        private set
+
     /**
-     * Starts the automation pipeline
+     * Starts the automation pipeline with a resolved plan
      */
-    fun startBooking() {
+    fun startBooking(plan: BookingPlan) {
+
+        currentPlan = plan
 
         automationActive = true
 
         setState(BookingState.WAITING_FOR_APP)
 
         Log.d(TAG, "Booking automation started")
+        Log.d(TAG, "Plan → ${plan.workoutType.displayName} | ${plan.slotTime} | ${plan.date}")
     }
 
     /**
@@ -66,6 +77,8 @@ object BookingManager {
         automationActive = false
 
         currentState = BookingState.IDLE
+
+        currentPlan = null
 
         Log.d(TAG, "Booking automation reset")
     }

@@ -10,6 +10,11 @@ import com.soma.cultagent.automation.UiAutomation
 import com.soma.cultagent.automation.UiScanner
 import com.soma.cultagent.automation.UiTreeLogger
 import com.soma.cultagent.execution.BookingManager
+import com.soma.cultagent.config.BookingLogStore
+import com.soma.cultagent.utils.NotificationHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class CultAccessibilityService : AccessibilityService() {
 
@@ -34,6 +39,17 @@ class CultAccessibilityService : AccessibilityService() {
         ) return
 
         Log.d(TAG, "Accessibility event received → ${BookingManager.currentState}")
+
+        // Safety check — if no plan is set, something went wrong
+        val plan = BookingManager.currentPlan
+        if (plan == null &&
+            BookingManager.currentState != BookingManager.BookingState.IDLE &&
+            BookingManager.currentState != BookingManager.BookingState.WAITING_FOR_APP
+        ) {
+            Log.e(TAG, "No booking plan set — aborting")
+            BookingManager.setState(BookingManager.BookingState.FAILED)
+            return
+        }
 
         when (BookingManager.currentState) {
 
@@ -78,7 +94,7 @@ class CultAccessibilityService : AccessibilityService() {
 
                 } else {
 
-                    // Node not found — log full UI tree so we can see what Cult shows
+                    // Node not found — dump UI tree to logcat under CultUI tag
                     Log.e(TAG, "Book class node not found — dumping UI tree")
 
                     UiTreeLogger.logTree(this)
@@ -92,9 +108,16 @@ class CultAccessibilityService : AccessibilityService() {
                 if (isStepInProgress) return
                 isStepInProgress = true
 
-                Log.d(TAG, "Selecting date")
+                Log.d(TAG, "Selecting date → ${plan!!.date}")
 
-                DateSelector.selectDate(this, "8", "SUN")
+                // Extract day number and day name from stored date
+                // plan.date format is "8 Mar 2026" — parse day number and day name
+                val parts = plan.date.split(" ")
+                val dayNumber = parts[0]
+                val dayName = java.time.LocalDate.now().plusDays(4)
+                    .dayOfWeek.name.take(3).uppercase()
+
+                DateSelector.selectDate(this, dayNumber, dayName)
 
                 isStepInProgress = false
             }
@@ -104,9 +127,13 @@ class CultAccessibilityService : AccessibilityService() {
                 if (isStepInProgress) return
                 isStepInProgress = true
 
-                Log.d(TAG, "Selecting workout slot")
+                Log.d(TAG, "Selecting workout → ${plan!!.workoutType.displayName} at ${plan.slotTime}")
 
-                SlotSelector.selectSlot(this, "7:00 AM", "MAX STRENGTH")
+                SlotSelector.selectSlot(
+                    this,
+                    plan.slotTime,
+                    plan.workoutType.displayName
+                )
 
                 isStepInProgress = false
             }
@@ -133,6 +160,25 @@ class CultAccessibilityService : AccessibilityService() {
             BookingManager.BookingState.FAILED -> {
 
                 Log.e(TAG, "Automation failed")
+
+                val failedPlan = BookingManager.currentPlan
+
+                NotificationHelper.notifyFailure(
+                    this,
+                    "Booking automation failed. Please book manually."
+                )
+
+                failedPlan?.let {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        BookingLogStore.logFailed(
+                            this@CultAccessibilityService,
+                            it.workoutType.displayName,
+                            it.slotTime,
+                            it.date,
+                            "Automation failed"
+                        )
+                    }
+                }
 
                 BookingManager.reset()
             }

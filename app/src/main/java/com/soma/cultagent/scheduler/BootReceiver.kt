@@ -13,10 +13,9 @@ class BootReceiver : BroadcastReceiver() {
 
             Log.d("CultAgent", "Device rebooted — rescheduling alarms")
 
-            // Later we will reschedule alarms here
-            // AlarmScheduler.scheduleAlarms(context)
-
+            context?.let {
+                AlarmScheduler.scheduleAlarms(it)
+            }
         }
-
     }
 }

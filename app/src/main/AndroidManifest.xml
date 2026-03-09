@@ -5,49 +5,95 @@
         <package android:name="fit.cure.android"/>
     </queries>
 
+    <!-- Core permissions -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- Foreground service — base permission required on all versions -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+
+    <!-- Android 14+ requires declaring the specific foreground service type -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
 
     <application
         android:allowBackup="true"
         android:label="CultAgent"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.CultAgent">
+
+        <!-- Services -->
+
+        <!--
+            LaunchService — keeps process alive during automation.
+            foregroundServiceType="dataSync" declared for Android 14+ compliance.
+            This service does not access user data — it only maintains a
+            foreground notification while the accessibility automation runs.
+        -->
         <service
             android:name=".execution.LaunchService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="dataSync"/>
+
+        <!--
+            CultAccessibilityService — automates UI interactions in the Cult.fit
+            app only (scoped via accessibility_config.xml packageNames).
+            Used solely to book classes on behalf of the device owner.
+            Does not collect, transmit, or store any personal data.
+            Does not bypass privacy controls or change system settings.
+        -->
+        <service
+            android:name=".accessibility.CultAccessibilityService"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_config"/>
+        </service>
+
+        <!-- Activities -->
 
         <activity
             android:name=".ui.MainActivity"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-
         </activity>
+
+        <activity
+            android:name=".ui.WeeklyScheduleActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"/>
+
+        <activity
+            android:name=".ui.OverrideActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"/>
+
+        <activity
+            android:name=".ui.BookingLogsActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity"/>
+
+        <!-- Receivers -->
 
         <receiver
             android:name=".execution.AgentReceiver"
             android:exported="false"/>
 
-        <service
-            android:name=".accessibility.CultAccessibilityService"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="false">
+        <receiver
+            android:name=".scheduler.BootReceiver"
+            android:exported="true">
             <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
             </intent-filter>
-
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_config"/>
-
-        </service>
+        </receiver>
 
     </application>
 
